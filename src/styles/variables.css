@@ -1,0 +1,15 @@
+:root {
+  --color-primary: #2563eb;
+  --color-secondary: #60a5fa;
+  --color-bg: #f8fafc;
+  --color-card: #ffffff;
+  --color-border: #e6eefb;
+  --color-text: #0f172a;
+  --color-muted: #6b7280;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --shadow-sm: 0 4px 10px rgba(2,6,23,0.06);
+  --radius-md: 10px;
+  --font-main: 'Inter', 'Segoe UI', sans-serif;
+}
