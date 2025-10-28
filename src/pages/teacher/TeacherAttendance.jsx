@@ -7,7 +7,6 @@ export default function AttendanceTeacher() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Cargar datos del docente logueado automáticamente
   useEffect(() => {
     const token = sessionStorage.getItem("token");
     if (!token) {
@@ -33,32 +32,53 @@ export default function AttendanceTeacher() {
       }));
       setRecords(defaultRecords);
     } catch (err) {
-      console.error("❌ Error cargando datos del docente:", err);
+      console.error("Error cargando datos del docente:", err);
       alert("No se pudo cargar la información del docente.");
     }
   };
 
-  // Actualizar estado u observación
-  const updateRecord = (id, field, value) => {
-    setRecords((prev) =>
-      prev.map((r) => (r.student_id === id ? { ...r, [field]: value } : r))
-    );
+  // Verificar si ya existe asistencia registrada hoy para este grado
+  const checkDuplicateAttendance = async (gradeId) => {
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const res = await API.get(`/attendance/grade/${gradeId}`);
+      const alreadyExists = res.data.some((r) => r.date === today);
+      return alreadyExists;
+    } catch (err) {
+      console.error("Error verificando asistencia existente:", err);
+      return false;
+    }
   };
 
-  // Guardar asistencia
+  // Guardar asistencia (con validación de duplicado)
   const saveAttendance = async () => {
     if (!records.length) {
       alert("No hay estudiantes para registrar.");
       return;
     }
 
+    if (!teacher || !teacher.grade_id) {
+      alert("No se encontró el grado del docente.");
+      return;
+    }
+
     setLoading(true);
+
     try {
+      // Verifica si ya hay asistencia para este grado y fecha
+      const exists = await checkDuplicateAttendance(teacher.grade_id);
+      if (exists) {
+        alert("Ya se ha registrado la asistencia de hoy para este grado.");
+        setLoading(false);
+        return;
+      }
+
       const payload = records.map((r) => ({
         student_id: r.student_id,
         status: r.status,
         obs: r.obs,
       }));
+
       await API.post("/attendance", payload);
       alert("Asistencia guardada correctamente.");
     } catch (err) {
@@ -67,6 +87,13 @@ export default function AttendanceTeacher() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Actualizar estado u observación
+  const updateRecord = (id, field, value) => {
+    setRecords((prev) =>
+      prev.map((r) => (r.student_id === id ? { ...r, [field]: value } : r))
+    );
   };
 
   // Función de estilo de botón reutilizable

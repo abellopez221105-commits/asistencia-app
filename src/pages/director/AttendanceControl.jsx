@@ -7,14 +7,19 @@ export default function AttendanceControl() {
   const [selectedGrade, setSelectedGrade] = useState("");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
-  const getLocalDate = () => {
-  const now = new Date();
-  const offset = now.getTimezoneOffset(); // diferencia en minutos con UTC
-  const local = new Date(now.getTime() - offset * 60000); // ajusta a hora local
-  return local.toISOString().split("T")[0];
-};
 
-const [selectedDate, setSelectedDate] = useState(getLocalDate());
+  // ✅ Obtener fecha actual ajustada a la zona horaria de Perú (GMT-5)
+  const getPeruDate = () => {
+    const now = new Date();
+    // Perú: UTC-5, así que restamos 5 horas al UTC
+    const peruTime = new Date(now.toLocaleString("en-US", { timeZone: "America/Lima" }));
+    const year = peruTime.getFullYear();
+    const month = String(peruTime.getMonth() + 1).padStart(2, "0");
+    const day = String(peruTime.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  const [selectedDate, setSelectedDate] = useState(getPeruDate());
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -22,7 +27,7 @@ const [selectedDate, setSelectedDate] = useState(getLocalDate());
     fetchGrades();
   }, []);
 
-  // Cargar grados disponibles
+  // 🔹 Cargar grados
   const fetchGrades = async () => {
     try {
       const res = await API.get("/attendance/grades/all");
@@ -32,7 +37,7 @@ const [selectedDate, setSelectedDate] = useState(getLocalDate());
     }
   };
 
-  // Cargar estudiantes + asistencia del día
+  // 🔹 Cargar estudiantes y asistencia
   const fetchStudentsAndAttendance = async (gradeId, date) => {
     if (!gradeId) return;
     setLoading(true);
@@ -112,7 +117,6 @@ const [selectedDate, setSelectedDate] = useState(getLocalDate());
     }
   };
 
-  // Estilo base para los botones
   const baseButtonStyle = {
     minWidth: 90,
     padding: "8px 12px",
@@ -243,6 +247,7 @@ const [selectedDate, setSelectedDate] = useState(getLocalDate());
                 border: "none",
                 padding: "8px 16px",
                 borderRadius: 4,
+                fontWeight: "bold",
               }}
             >
               {loading ? "Guardando..." : "Guardar asistencia"}

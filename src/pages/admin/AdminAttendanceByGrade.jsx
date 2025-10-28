@@ -45,7 +45,7 @@ export default function AttendanceByGrade() {
 
     attendance.forEach((a) => {
       const fecha = new Date(a.date);
-      if (fecha >= semanaPasada && fecha <= hoy) {
+      if (a.date && !isNaN(fecha) && fecha >= semanaPasada && fecha <= hoy) {
         resumen[a.status] = (resumen[a.status] || 0) + 1;
       }
     });
@@ -149,7 +149,7 @@ export default function AttendanceByGrade() {
           }}
         >
           <h3>
-            🧾 Registros —{" "}
+            Registros —{" "}
             {filteredGrades.find((g) => g.id === parseInt(selectedGrade))?.name}
           </h3>
           <table
@@ -170,27 +170,36 @@ export default function AttendanceByGrade() {
               </tr>
             </thead>
             <tbody>
-              {attendance.map((a, i) => (
-                <tr key={i}>
-                  <td>{new Date(a.date).toLocaleDateString("es-PE")}</td>
-                  <td>{a.student_name}</td>
-                  <td
-                    style={{
-                      color:
-                        a.status === "presente"
-                          ? "#28a745"
-                          : a.status === "tarde"
-                          ? "#e0a800"
-                          : "#dc3545",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
-                  </td>
-                  <td>{a.teacher_name || "-"}</td>
-                  <td>{a.obs || "-"}</td>
-                </tr>
-              ))}
+              {attendance.map((a, i) => {
+                const fechaValida = a.date && !isNaN(new Date(a.date));
+                return (
+                  <tr key={i}>
+                    <td>
+                      {fechaValida
+                        ? new Date(a.date).toLocaleDateString("es-PE")
+                        : "Aún no tiene registro de asistencia"}
+                    </td>
+                    <td>{a.student_name}</td>
+                    <td
+                      style={{
+                        color:
+                          a.status === "presente"
+                            ? "#28a745"
+                            : a.status === "tarde"
+                            ? "#e0a800"
+                            : "#dc3545",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      {a.status
+                        ? a.status.charAt(0).toUpperCase() + a.status.slice(1)
+                        : "-"}
+                    </td>
+                    <td>{a.teacher_name || "-"}</td>
+                    <td>{a.obs || "-"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
