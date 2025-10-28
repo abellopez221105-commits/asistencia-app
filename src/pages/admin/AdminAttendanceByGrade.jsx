@@ -105,7 +105,7 @@ export default function AttendanceByGrade() {
             {filteredGrades.length > 0 ? (
               filteredGrades.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.level} — {g.name}
+                  {g.name}
                 </option>
               ))
             ) : (

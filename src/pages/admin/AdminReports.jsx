@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import API, { setAuthToken } from "../../services/api";
 
 export default function Reports() {
@@ -6,11 +8,10 @@ export default function Reports() {
   const [students, setStudents] = useState([]);
   const [selectedGrade, setSelectedGrade] = useState("");
   const [selectedStudent, setSelectedStudent] = useState("");
-  const [timeRange, setTimeRange] = useState("diario"); // diario, semanal, mensual
+  const [timeRange, setTimeRange] = useState("diario");
   const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // 🔹 Cargar grados al iniciar
   useEffect(() => {
     const token = sessionStorage.getItem("token");
     if (token) setAuthToken(token);
@@ -44,11 +45,9 @@ export default function Reports() {
 
     setLoading(true);
     try {
-      let url = "";
-      if (selectedStudent)
-        url = `/attendance/student/${selectedStudent}?range=${timeRange}`;
-      else url = `/attendance/grade/${selectedGrade}?range=${timeRange}`;
-
+      let url = selectedStudent
+        ? `/attendance/student/${selectedStudent}?range=${timeRange}`
+        : `/attendance/grade/${selectedGrade}?range=${timeRange}`;
       const res = await API.get(url);
       setAttendance(res.data);
     } catch (err) {
@@ -59,9 +58,90 @@ export default function Reports() {
     }
   };
 
+  // Generar PDF
+  const generatePDF = () => {
+    const doc = new jsPDF();
+    const date = new Date().toLocaleString("es-PE");
+    const gradeData = grades.find((g) => g.id === parseInt(selectedGrade));
+    const gradeName = gradeData?.name || "Todos";
+    const levelName = gradeData?.level || "—";
+    const teacherName = attendance[0]?.teacher_name || "—";
+
+    const rangeLabel =
+      timeRange === "diario"
+        ? "Reporte Diario"
+        : timeRange === "semanal"
+        ? "Reporte Semanal"
+        : "Reporte Mensual";
+
+    // Encabezado
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("Reporte de Asistencia", 105, 15, { align: "center" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.text(`Fecha de generación: ${date}`, 14, 30);
+    doc.text(`Tipo de reporte: ${rangeLabel}`, 14, 38);
+    doc.text(`Nivel: ${levelName}`, 14, 46);
+    doc.text(`Grado: ${gradeName}`, 14, 54);
+    doc.text(`Docente: ${teacherName}`, 14, 62);
+
+    // Tabla
+    const tableData =
+      attendance.length > 0
+        ? attendance.map((a) => [
+            isNaN(new Date(a.date))
+              ? "Aún no tiene registro de asistencia"
+              : new Date(a.date).toLocaleDateString("es-PE"),
+            a.student_name,
+            a.status.charAt(0).toUpperCase() + a.status.slice(1),
+            a.obs || "-",
+          ])
+        : [["Sin registros de asistencia disponibles", "-", "-", "-"]];
+
+    const statusColor = (status) => {
+      if (status === "Presente") return [16, 185, 129];
+      if (status === "Tarde") return [245, 158, 11];
+      if (status === "Falta") return [239, 68, 68];
+      return [0, 0, 0];
+    };
+
+    autoTable(doc, {
+      head: [["Fecha", "Alumno", "Estado", "Observación"]],
+      body: tableData,
+      startY: 75,
+      styles: { font: "helvetica", fontSize: 10, cellPadding: 3 },
+      headStyles: {
+        fillColor: [37, 99, 235],
+        textColor: 255,
+        halign: "center",
+        fontStyle: "bold",
+      },
+      alternateRowStyles: { fillColor: [245, 247, 255] },
+      didParseCell: (data) => {
+        if (data.section === "body" && data.column.index === 2) {
+          const status = data.cell.text[0];
+          data.cell.styles.textColor = statusColor(status);
+          data.cell.styles.fontStyle = "bold";
+        }
+      },
+    });
+
+    const pageCount = doc.internal.getNumberOfPages();
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "italic");
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.text(`Página ${i} de ${pageCount}`, 195, 290, { align: "right" });
+    }
+
+    doc.save(`Reporte_${gradeName}_${date.replace(/[:/,\s]/g, "_")}.pdf`);
+  };
+
   return (
     <div className="container" style={{ paddingTop: 20 }}>
-      <h2>📈 Reporte de Asistencia por Sección y Alumno</h2>
+      <h2>📈 Reporte de Asistencia</h2>
 
       {/* Filtros */}
       <div
@@ -84,12 +164,11 @@ export default function Reports() {
               setSelectedStudent("");
               if (e.target.value) fetchStudents(e.target.value);
             }}
-            style={{ width: "100%", padding: 6 }}
           >
-            <option value="">-- Seleccionar grado --</option>
+            <option value="">Seleccionar grado</option>
             {grades.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.level} — {g.name}
+                {g.level} - {g.name}
               </option>
             ))}
           </select>
@@ -100,7 +179,6 @@ export default function Reports() {
           <select
             value={selectedStudent}
             onChange={(e) => setSelectedStudent(e.target.value)}
-            style={{ width: "100%", padding: 6 }}
           >
             <option value="">Todos los alumnos</option>
             {students.map((s) => (
@@ -116,7 +194,6 @@ export default function Reports() {
           <select
             value={timeRange}
             onChange={(e) => setTimeRange(e.target.value)}
-            style={{ width: "100%", padding: 6 }}
           >
             <option value="diario">Diario</option>
             <option value="semanal">Semanal</option>
@@ -124,21 +201,49 @@ export default function Reports() {
           </select>
         </div>
 
-        <div style={{ textAlign: "right" }}>
+        <div
+          style={{
+            textAlign: "right",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            justifyContent: "flex-end",
+          }}
+        >
           <button
             onClick={fetchAttendance}
             disabled={loading}
             style={{
-              backgroundColor: "#007bff",
+              backgroundColor: "#2563EB",
               color: "white",
               border: "none",
               padding: "8px 16px",
-              borderRadius: 5,
+              borderRadius: 6,
               cursor: "pointer",
+              flex: "1 1 150px",
+              fontWeight: "bold",
             }}
           >
             {loading ? "Cargando..." : "Generar reporte"}
           </button>
+
+          {attendance.length > 0 && (
+            <button
+              onClick={generatePDF}
+              style={{
+                backgroundColor: "#10B981",
+                color: "white",
+                border: "none",
+                padding: "8px 16px",
+                borderRadius: 6,
+                cursor: "pointer",
+                flex: "1 1 150px",
+                fontWeight: "bold",
+              }}
+            >
+              Imprimir PDF
+            </button>
+          )}
         </div>
       </div>
 
@@ -154,13 +259,6 @@ export default function Reports() {
             boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
           }}
         >
-          <h3>
-            🧾 Resultados —{" "}
-            {selectedStudent
-              ? students.find((s) => s.id === parseInt(selectedStudent))?.name
-              : grades.find((g) => g.id === parseInt(selectedGrade))?.name}
-          </h3>
-
           <table
             style={{
               width: "100%",
@@ -179,27 +277,33 @@ export default function Reports() {
               </tr>
             </thead>
             <tbody>
-              {attendance.map((a, i) => (
-                <tr key={i}>
-                  <td>{new Date(a.date).toLocaleDateString("es-PE")}</td>
-                  <td>{a.student_name}</td>
-                  <td
-                    style={{
-                      color:
-                        a.status === "presente"
-                          ? "#28a745"
-                          : a.status === "tarde"
-                          ? "#e0a800"
-                          : "#dc3545",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
-                  </td>
-                  <td>{a.teacher_name || "-"}</td>
-                  <td>{a.obs || "-"}</td>
-                </tr>
-              ))}
+              {attendance.map((a, i) => {
+                const fechaValida = new Date(a.date);
+                const fechaTexto = isNaN(fechaValida)
+                  ? "Aún no tiene registro de asistencia"
+                  : fechaValida.toLocaleDateString("es-PE");
+                return (
+                  <tr key={i}>
+                    <td>{fechaTexto}</td>
+                    <td>{a.student_name}</td>
+                    <td
+                      style={{
+                        color:
+                          a.status === "presente"
+                            ? "#10B981"
+                            : a.status === "tarde"
+                            ? "#F59E0B"
+                            : "#EF4444",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
+                    </td>
+                    <td>{a.teacher_name || "-"}</td>
+                    <td>{a.obs || "-"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -7,9 +7,14 @@ export default function AttendanceControl() {
   const [selectedGrade, setSelectedGrade] = useState("");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const getLocalDate = () => {
+  const now = new Date();
+  const offset = now.getTimezoneOffset(); // diferencia en minutos con UTC
+  const local = new Date(now.getTime() - offset * 60000); // ajusta a hora local
+  return local.toISOString().split("T")[0];
+};
+
+const [selectedDate, setSelectedDate] = useState(getLocalDate());
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -140,7 +145,7 @@ export default function AttendanceControl() {
             onChange={handleSelectGrade}
             style={{ padding: 6 }}
           >
-            <option value="">-- Seleccionar --</option>
+            <option value="">Seleccionar</option>
             {grades.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.level} - {g.name}
